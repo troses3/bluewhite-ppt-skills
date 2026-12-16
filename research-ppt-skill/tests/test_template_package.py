@@ -178,6 +178,15 @@ class PackageTests(unittest.TestCase):
                         self.assertEqual([float(pt.text) for pt in ser.findall('c:val//c:v', NS)], values)
                         self.assertEqual(strings[int(rows[0][j+1][0].text)], expected['series'][j]['name'])
 
+    def test_notes_master_owns_separate_theme(self):
+        page = self.deck.add_slide(10)
+        page.set_notes('备注')
+        z = self.save()
+        theme = links(z, 'ppt/notesMasters/notesMaster1.xml')
+        self.assertEqual(list(theme.values()), ['ppt/theme/theme2.xml'])
+        self.assertIn('ppt/theme/theme2.xml', z.namelist())
+        self.assertNotEqual(list(theme.values()), list(links(z, MASTER).values())[-2:-1])
+
     def test_rejects_invalid_index_chart_and_overwrite(self):
         for invalid in (0, -1, True, 74):
             with self.assertRaises(ValueError):

@@ -330,7 +330,11 @@ class _Writer:
             self.output[name] = _notes(None)
             self.overrides[name] = MIME + 'notesMaster+xml'
             nr = _rels({}, name)
-            _link(nr, 'theme', '../theme/theme1.xml')
+            # PowerPoint requires every master to own its theme part.
+            theme2 = 'ppt/theme/theme2.xml'
+            self.output[theme2] = self.source['ppt/theme/theme1.xml']
+            self.overrides[theme2] = 'application/vnd.openxmlformats-officedocument.theme+xml'
+            _link(nr, 'theme', '../theme/theme2.xml')
             self._store_rels(name, nr)
             ref = _link(rels, 'notesMaster', 'notesMasters/notesMaster1.xml')
             masters = ET.Element(f'{{{P}}}notesMasterIdLst')
@@ -385,7 +389,9 @@ def _notes(text):
         nv = ET.SubElement(shape, f'{{{P}}}nvSpPr')
         ET.SubElement(nv, f'{{{P}}}cNvPr', id=str(2 + index), name=kind)
         ET.SubElement(nv, f'{{{P}}}cNvSpPr')
-        ET.SubElement(ET.SubElement(nv, f'{{{P}}}nvPr'), f'{{{P}}}ph', type=kind, idx=str(index))
+        ph = ET.SubElement(ET.SubElement(nv, f'{{{P}}}nvPr'), f'{{{P}}}ph', type=kind, idx=str(2 + index))
+        if kind == 'body':
+            ph.set('sz', 'quarter')
         props = ET.SubElement(shape, f'{{{P}}}spPr')
         if master:
             xf = ET.SubElement(props, f'{{{A}}}xfrm')
@@ -402,6 +408,16 @@ def _notes(text):
     if master:
         ET.SubElement(root, f'{{{P}}}clrMap', bg1='lt1', tx1='dk1', bg2='lt2', tx2='dk2',
                       hlink='hlink', folHlink='folHlink', **{f'accent{i}': f'accent{i}' for i in range(1, 7)})
+        style = ET.SubElement(root, f'{{{P}}}notesStyle')
+        lvl = ET.SubElement(style, f'{{{A}}}lvl1pPr', marL='0', algn='l', defTabSz='914400',
+                            rtl='0', eaLnBrk='1', latinLnBrk='0', hangingPunct='1')
+        d = ET.SubElement(lvl, f'{{{A}}}defRPr', sz='1200', kern='1200')
+        ET.SubElement(ET.SubElement(d, f'{{{A}}}solidFill'), f'{{{A}}}schemeClr', val='tx1')
+        ET.SubElement(d, f'{{{A}}}latin', typeface='+mn-lt')
+        ET.SubElement(d, f'{{{A}}}ea', typeface='+mn-ea')
+        ET.SubElement(d, f'{{{A}}}cs', typeface='+mn-cs')
+    else:
+        ET.SubElement(root, f'{{{P}}}clrMapOvr').append(ET.Element(f'{{{A}}}masterClrMapping'))
     return _bytes(root)
 
 
