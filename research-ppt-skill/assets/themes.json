@@ -1,0 +1,50 @@
+{
+  "bfu-green": {
+    "filename": "学术风ppt模板-北林绿.pptx",
+    "sha256": "5159a8b2a7a692f35cbe7f1315a5521893c05feb6813d7b70eaea52d884fc969",
+    "shadow_mode": "selective",
+    "card_style": "classic",
+    "colors": {
+      "primary": "0B4A30",
+      "accent": "3D8B66",
+      "secondary": "88B294",
+      "tint": "F2F7F4",
+      "dark": "1E332A"
+    },
+    "plot_palette": {
+      "ink": "1E332A",
+      "colors": [
+        "0B4A30",
+        "C85A28",
+        "88B294",
+        "7447A5"
+      ],
+      "grid": "DDE6E2",
+      "axis": "88B294"
+    }
+  },
+  "bfu-green-card": {
+    "filename": "学术风ppt模板-北林绿-悬浮卡.pptx",
+    "sha256": "0737ed0be64f59778b29e55f7842be7f4345753858f386a3f11ef4c89b4db2e8",
+    "shadow_mode": "selective",
+    "card_style": "elevated",
+    "colors": {
+      "primary": "0B4A30",
+      "accent": "3D8B66",
+      "secondary": "88B294",
+      "tint": "F2F7F4",
+      "dark": "1E332A"
+    },
+    "plot_palette": {
+      "ink": "1E332A",
+      "colors": [
+        "0B4A30",
+        "C85A28",
+        "88B294",
+        "7447A5"
+      ],
+      "grid": "DDE6E2",
+      "axis": "88B294"
+    }
+  }
+}

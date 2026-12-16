@@ -41,27 +41,27 @@ def _stroke(node, color, width):
     _fill(_a(_c(node, "spPr"), "ln", w=str(int(width * 12700))), color)
 
 
-def _font(node, tag, pt):
+def _font(node, tag, pt, ink=INK):
     attrs = _a(node, tag, sz=str(round(100 * pt)), lang="zh-CN")
-    _fill(attrs, INK)
+    _fill(attrs, ink)
     for family in ("latin", "ea", "cs"):
         _a(attrs, family, typeface=FACE)
 
 
-def _type(node, pt):
+def _type(node, pt, ink=INK):
     body = _c(node, "txPr")
     _a(body, "bodyPr", rot="0")
     _a(body, "lstStyle")
-    _font(_a(_a(body, "p"), "pPr"), "defRPr", pt)
+    _font(_a(_a(body, "p"), "pPr"), "defRPr", pt, ink=ink)
 
 
-def _title(node, text, pt, vertical=False):
+def _title(node, text, pt, vertical=False, ink=INK):
     title = _c(node, "title")
     rich = _c(_c(title, "tx"), "rich")
     _a(rich, "bodyPr", rot="-5400000" if vertical else "0", vert="horz")
     _a(rich, "lstStyle")
     run = _a(_a(rich, "p"), "r")
-    _font(run, "rPr", pt)
+    _font(run, "rPr", pt, ink=ink)
     _a(run, "t").text = text
     _c(title, "overlay", 0)
 
@@ -116,7 +116,10 @@ def _scale(values, ticks, bar=False, horizontal=False, bounds=None):
     return low, high, unit, fmt
 
 
-def _axis(area, horizontal, data, width, height, size):
+def _axis(area, horizontal, data, width, height, size, palette=None):
+    ink = (palette or {}).get("ink", INK)
+    grid_col = (palette or {}).get("grid", "DCE6F2")
+    axis_col = (palette or {}).get("axis", "89A4C4")
     category = horizontal and data.kind == "bar"
     node = _c(area, "catAx" if category else "valAx")
     _c(node, "axId", 10 if horizontal else 20)
@@ -139,15 +142,15 @@ def _axis(area, horizontal, data, width, height, size):
     _c(node, "delete", 0)
     _c(node, "axPos", "b" if horizontal else "l")
     if not horizontal:
-        _stroke(_c(node, "majorGridlines"), "DCE6F2", 0.65)
-    _title(node, data.x_title if horizontal else data.y_title, size + 0.5, not horizontal)
+        _stroke(_c(node, "majorGridlines"), grid_col, 0.65)
+    _title(node, data.x_title if horizontal else data.y_title, size + 0.5, not horizontal, ink=ink)
     if not category:
         _c(node, "numFmt", formatCode=fmt, sourceLinked="0")
     _c(node, "majorTickMark", "none")
     _c(node, "minorTickMark", "none")
     _c(node, "tickLblPos", "low")
-    _stroke(node, "89A4C4", 0.8)
-    _type(node, size)
+    _stroke(node, axis_col, 0.8)
+    _type(node, size, ink=ink)
     _c(node, "crossAx", 20 if horizontal else 10)
     _c(node, "crosses", "autoZero" if horizontal and data.kind == "bar" else "min")
     if category:
@@ -170,7 +173,9 @@ def _marker(parent, index, color):
     _a(_a(sp, "ln"), "noFill")
 
 
-def chart_xml(data, width, height):
+def chart_xml(data, width, height, palette=None):
+    ink = (palette or {}).get("ink", INK)
+    series_colors = tuple((palette or {}).get("colors", COLORS))
     bar = data.kind == "bar"
     small = width < 4.7 or height < 2.6
     pt = 10.5 if small else 12
@@ -203,14 +208,14 @@ def chart_xml(data, width, height):
         _c(s, "idx", i)
         _c(s, "order", i)
         _cache(s, "tx", col, [series["name"]], True, True)
-        color = COLORS[i]
+        color = series_colors[i % len(series_colors)]
         if bar:
             _fill(_c(s, "spPr"), color)
             _c(s, "invertIfNegative", 0)
             if data.emphasis is not None:
                 pt_override = _c(s, "dPt")
                 _c(pt_override, "idx", data.x.index(data.emphasis))
-                _fill(_c(pt_override, "spPr"), COLORS[1])
+                _fill(_c(pt_override, "spPr"), series_colors[1 % len(series_colors)])
             _cache(s, "cat", "A", data.x, True)
             _cache(s, "val", col, series["values"])
         else:
@@ -245,7 +250,7 @@ def chart_xml(data, width, height):
             if any(0 < abs(v) < 0.01 or abs(v) >= 1e6 for v in vals):
                 fmt = "0.00E+00"
             _c(labels, "numFmt", formatCode=fmt, sourceLinked="0")
-            _type(labels, pt)
+            _type(labels, pt, ink=ink)
             _c(labels, "dLblPos", "outEnd")
             _c(labels, "showLegendKey", 0)
             _c(labels, "showVal", 1)
@@ -261,28 +266,30 @@ def chart_xml(data, width, height):
     _c(plot, "axId", 10)
     _c(plot, "axId", 20)
     for horizontal in [True, False]:
-        _axis(area, horizontal, data, width, height, pt)
+        _axis(area, horizontal, data, width, height, pt, palette=palette)
     if len(data.series) > 1:
         legend = _c(chart, "legend")
         _c(legend, "legendPos", "t")
         _c(legend, "overlay", 0)
-        _type(legend, pt)
+        _type(legend, pt, ink=ink)
     _c(chart, "plotVisOnly", 1)
     _c(chart, "dispBlanksAs", "gap")
     sp = _c(root, "spPr")
     _a(sp, "noFill")
     _a(_a(sp, "ln"), "noFill")
-    _type(root, pt)
+    _type(root, pt, ink=ink)
     book = _c(root, "externalData")
     book.set(f"{{{R}}}id", "rId1")
     _c(book, "autoUpdate", 0)
     return _bytes(root)
 
 
-def workbook(data):
+def workbook(data, palette=None):
     from openpyxl import Workbook
     from openpyxl.styles import Font
     from openpyxl.utils import get_column_letter
+
+    hdr_hex = (palette or {}).get("colors", COLORS)[0]
 
     book = Workbook()
     book.properties.creator = "BlueWhite"
@@ -292,7 +299,7 @@ def workbook(data):
     for i, name in enumerate(data.names, 1):
         c = sheet.cell(1, i, name)
         c.data_type = "s"
-        c.font = Font(name=FACE, size=11, b=True, color="164690")
+        c.font = Font(name=FACE, size=11, b=True, color=hdr_hex)
         sheet.column_dimensions[get_column_letter(i)].width = max(16, len(name) * 2 + 4)
     for i, row in enumerate(zip(*data.columns), 2):
         for j, v in enumerate(row, 1):
@@ -347,8 +354,8 @@ def replace_frame(shape, n, sid, rid):
     return chart
 
 
-def attach(page, n, sid, shape, data):
+def attach(page, n, sid, shape, data, palette=None):
     rid = page.reserve_plot()
     plot = replace_frame(shape, n, sid, rid)
     _, _, w, h = frame(plot)
-    page.plot_parts[rid] = (chart_xml(data, w, h), workbook(data))
+    page.plot_parts[rid] = (chart_xml(data, w, h, palette=palette), workbook(data, palette=palette))

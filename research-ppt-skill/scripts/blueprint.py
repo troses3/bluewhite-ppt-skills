@@ -20,19 +20,48 @@ KEEP = {'text':'keep_text', 'images':'keep_images', 'charts':'keep_charts', 'tab
 CHART_LAYOUT = {(44, 5):(3, 12), (48, 8):(1, 9), (68, 75):(1, 2), (68, 77):(1, 2), (68, 79):(1, 2)}
 
 
+def _registered_themes():
+    path = ASSETS / 'themes.json'
+    if not path.is_file():
+        return {}
+    data = json.loads(path.read_text(encoding='utf-8'))
+    return data if isinstance(data, dict) else {}
+
+
+def _file_sha256(path):
+    digest = hashlib.sha256()
+    with Path(path).open('rb') as f:
+        for chunk in iter(lambda: f.read(1 << 20), b''):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def template_palette(path):
+    sha = _file_sha256(path)
+    for entry in _registered_themes().values():
+        if isinstance(entry, dict) and entry.get('sha256') == sha:
+            return entry.get('plot_palette')
+    return None
+
+
 def template_path(path=None):
+    themes = _registered_themes()
     raw = path or os.environ.get('PPT_BLUE_TEMPLATE') or os.environ.get('BLUEWHITE_TEMPLATE')
     if raw:
-        tpl = Path(raw).expanduser()
+        key = str(raw).strip()
+        if key in themes and isinstance(themes[key], dict) and themes[key].get('filename'):
+            tpl = ASSETS / themes[key]['filename']
+        else:
+            tpl = Path(raw).expanduser()
     else:
         tpl = next((p for p in (ASSETS/FILENAME, Path.cwd()/FILENAME) if p.is_file()), ASSETS/FILENAME)
     if not tpl.is_file():
         raise ValueError(f'未找到 {FILENAME}。请使用 --template 指定原件，或将文件放在技能 assets 中。')
-    digest = hashlib.sha256()
-    with tpl.open('rb') as f:
-        for chunk in iter(lambda: f.read(1 << 20), b''):
-            digest.update(chunk)
-    if digest.hexdigest() != DIGEST:
+    valid_digests = {DIGEST}
+    for entry in themes.values():
+        if isinstance(entry, dict) and entry.get('sha256'):
+            valid_digests.add(entry['sha256'])
+    if _file_sha256(tpl) not in valid_digests:
         raise ValueError('原件指纹不匹配。形状编号和格式按指定的 73 页版本标定，请提供未经另存的模板。')
     return tpl.resolve()
 
@@ -113,7 +142,7 @@ def _ids(data, allowed, kind):
     return result
 
 
-def _fill(page, spec, base, messages):
+def _fill(page, spec, base, messages, palette=None):
     n = spec['page']
     meta = INDEX[n]
     slots = objects(page.root)
@@ -173,7 +202,7 @@ def _fill(page, spec, base, messages):
         sh = slots['images'].get(sid)
         if sh is None:
             sh = slots['charts'][sid]
-        attach(page, n, sid, sh, data)
+        attach(page, n, sid, sh, data, palette=palette)
     if spec.get('notes'):
         page.set_notes(spec['notes'])
 
@@ -185,6 +214,7 @@ def build(template, job, base, out):
     if set(job) - {'scene','slides','logo','title'}:
         raise ValueError('顶层字段仅支持 title、slides、logo')
     deck = TemplatePackage(template)
+    palette = template_palette(template)
     deck.title = job.get('title') or Path(out).stem
     if job.get('logo') == 'template':
         pass  # 仅在明确要保留该机构品牌时使用
@@ -202,7 +232,7 @@ def build(template, job, base, out):
         orig = density(page.root, INDEX[n]['ignore'])
         messages = []
         try:
-            _fill(page, spec, base, messages)
+            _fill(page, spec, base, messages, palette=palette)
         except (KeyError, TypeError, ValueError, OSError) as exc:
             raise ValueError(f'第 {index} 页（原版 P{n}）：{exc}') from exc
         current = density(page.root, INDEX[n]['ignore'])
@@ -323,6 +353,7 @@ def main():
         return
     seq = parse_pages(args.pages)
     deck = TemplatePackage(template)
+    palette = template_palette(template)
     if args.command == 'sample':
         for n in seq:
             deck.add_slide(n)

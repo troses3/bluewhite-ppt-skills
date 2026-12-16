@@ -12,7 +12,7 @@ import sys
 from zipfile import ZipFile
 
 from lxml import etree as ET
-from blueprint import INDEX, template_path, density
+from blueprint import INDEX, template_palette, template_path, density
 from native_plots import replace_frame, chart_xml
 from plot_data import resolve_plots
 from template_slots import frame
@@ -80,10 +80,10 @@ def _check_chart(package, chart_path, data):
     return True
 
 
-def _verify_plot(package, name, plot, box, seen):
+def _verify_plot(package, name, plot, box, seen, palette=None):
     """Check the expected XML, references, editable data and per-chart workbook ownership."""
     import openpyxl
-    if name in seen or package.read(name) != chart_xml(plot, *box[2:]):
+    if name in seen or package.read(name) != chart_xml(plot, *box[2:], palette=palette):
         return False
     target = links(package, name).get('rId1')
     if not target or target in seen or not target.endswith('.xlsx'):
@@ -128,6 +128,7 @@ def check(spec_path, out, template, pdf=None):
             if len(doc) != count:
                 raise ValueError('PDF 页数与成稿不一致')
     problems, total = [], dict(text=0, images=0, tables=0, charts=0)
+    palette = template_palette(template)
     seen_parts = set()
     with ZipFile(out) as package, ZipFile(template) as source:
         if source.read('ppt/theme/theme1.xml') != package.read('ppt/theme/theme1.xml'):
@@ -157,7 +158,7 @@ def check(spec_path, out, template, pdf=None):
                 if sh is None:
                     sh = source_slots['charts'][key]
                 expected = replace_frame(sh,n,key,rid)
-                if not _verify_plot(package,rels[rid],plot,frame(expected),seen_parts):
+                if not _verify_plot(package,rels[rid],plot,frame(expected),seen_parts, palette=palette):
                     problems.append(f'{label} 科研图 #{sid} 的坐标轴、显示数据或独立工作簿与来源不符')
             for key in slots:
                 total[key] += len(slots[key])
