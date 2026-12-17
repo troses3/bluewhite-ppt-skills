@@ -21,6 +21,14 @@
       ],
       "grid": "DDE6E2",
       "axis": "88B294"
+    },
+    "timeline_palette": {
+      "track_base": "E3EBE6",
+      "track_active": "0B4A30",
+      "active_text": "0B4A30",
+      "done_text": "2F5D46",
+      "todo_text": "84988D",
+      "page_text": "3D5549"
     }
   },
   "bfu-green-card": {
@@ -45,6 +53,14 @@
       ],
       "grid": "DDE6E2",
       "axis": "88B294"
+    },
+    "timeline_palette": {
+      "track_base": "E3EBE6",
+      "track_active": "0B4A30",
+      "active_text": "0B4A30",
+      "done_text": "2F5D46",
+      "todo_text": "84988D",
+      "page_text": "3D5549"
     }
   }
 }

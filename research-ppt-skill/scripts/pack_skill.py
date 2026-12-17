@@ -15,7 +15,7 @@ FILES = [
     'assets/room-curve.json', 'assets/room-trace.csv',
     *[f'assets/images/{name}.jpg' for name in ('sunlit', 'shaded', 'louvers')],
     *[f'scripts/{name}.py' for name in ('blueprint', 'blueprint_check', 'blueprint_gallery',
-       'template_package', 'template_slots', 'render', 'notes_docx', 'paperfig', 'verify_delivery',
+       'template_package', 'template_slots', 'timeline', 'render', 'notes_docx', 'paperfig', 'verify_delivery',
        'plot_data','native_plots', 'review_deck', 'finish')],
     # 提供无需模板即可运行的七页旧版示例和它直接依赖的文件。
     'assets/starter-minimal.json', 'assets/images/forecast.png', 'assets/images/dispatch.png',

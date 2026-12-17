@@ -18,6 +18,7 @@ from plot_data import resolve_plots
 from template_slots import frame
 from template_package import NS, R, TemplatePackage
 from template_slots import activate, file_bytes, objects, picture_fill, paragraph_text, paragraphs, EMBED
+from timeline import resolve_chapters, strip_timeline
 
 
 def links(package, name):
@@ -133,13 +134,18 @@ def check(spec_path, out, template, pdf=None):
     with ZipFile(out) as package, ZipFile(template) as source:
         if source.read('ppt/theme/theme1.xml') != package.read('ppt/theme/theme1.xml'):
             problems.append('主题字体或颜色被改写')
-        for index, job in enumerate(spec['slides'], 1):
-            n = job['page']
+        raw_entries = [(idx, j['page'], *strip_timeline(deck.add_slide(idx).root), j)
+                       for idx, j in enumerate(spec['slides'], 1)]
+        _, expected_timeline = resolve_chapters(
+            spec, [(idx, page_num, clean_root, j) for idx, page_num, clean_root, _, j in raw_entries]
+        )
+        for index, n, after, has_tl, job in raw_entries:
             label = f"第{index}页（模板 P{n}）"
+            if has_tl != (index in expected_timeline):
+                problems.append(label + (' 缺少章节时间线' if index in expected_timeline else ' 不应包含章节时间线'))
             before = original.add_slide(n).root
             if 'active' in job:
                 activate(before, job['active'])
-            after = deck.add_slide(index).root
             path = deck._order[index-1]
             rels = links(package, path)
             src = links(source, original._order[n-1])

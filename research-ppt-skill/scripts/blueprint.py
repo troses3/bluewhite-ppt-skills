@@ -12,6 +12,7 @@ from native_plots import SLOTS, attach
 from plot_data import resolve_plots
 from template_slots import (ASSETS, activate, file_bytes, frame, objects, paragraphs,
                             paragraph_text, run_details, set_image, set_table, set_text, weighted)
+from timeline import BLUE_TIMELINE_PALETTE, apply_deck_timeline, parse_config
 
 FILENAME = '学术风ppt模板-蓝色.pptx'
 DIGEST = '4261388ae1e11631e37dbc4d814b20ecfac7cfe39cbadcf58d79ce111c415837'
@@ -42,6 +43,14 @@ def template_palette(path):
         if isinstance(entry, dict) and entry.get('sha256') == sha:
             return entry.get('plot_palette')
     return None
+
+
+def template_timeline_palette(path):
+    sha = _file_sha256(path)
+    for entry in _registered_themes().values():
+        if isinstance(entry, dict) and entry.get('sha256') == sha:
+            return entry.get('timeline_palette') or BLUE_TIMELINE_PALETTE
+    return BLUE_TIMELINE_PALETTE
 
 
 def template_path(path=None):
@@ -146,7 +155,7 @@ def _fill(page, spec, base, messages, palette=None):
     n = spec['page']
     meta = INDEX[n]
     slots = objects(page.root)
-    unknown = set(spec) - {'page','notes','active','plots',*KEEP,*KEEP.values()}
+    unknown = set(spec) - {'page','notes','active','plots','chapter',*KEEP,*KEEP.values()}
     if unknown:
         raise ValueError(f'未知字段 {sorted(unknown)}')
     plots = spec.get('plots', {})
@@ -211,8 +220,9 @@ def build(template, job, base, out):
     if not job.get('slides'):
         raise ValueError('缺少 slides')
     # Older manifests may carry a scene label. Only the page and its objects matter.
-    if set(job) - {'scene','slides','logo','title'}:
-        raise ValueError('顶层字段仅支持 title、slides、logo')
+    if set(job) - {'scene','slides','logo','title','timeline'}:
+        raise ValueError('顶层字段仅支持 title、slides、logo、timeline')
+    parse_config(job.get('timeline', True))
     deck = TemplatePackage(template)
     palette = template_palette(template)
     deck.title = job.get('title') or Path(out).stem
@@ -224,6 +234,7 @@ def build(template, job, base, out):
     else:
         deck.set_logo(None)
     report = []
+    built_pages = []
     for index, spec in enumerate(job['slides'], 1):
         n = spec.get('page')
         if type(n) is not int or n not in INDEX:
@@ -239,6 +250,8 @@ def build(template, job, base, out):
         if 6 <= n <= 70 and orig and not 0.75 <= current/orig <= 1.16:
             messages.append(f'总字宽为原稿的 {current/orig:.0%}，请检查信息密度')
         report.append(dict(slide=index, page=n, original=orig, actual=current, messages=messages))
+        built_pages.append((index, n, page, spec))
+    apply_deck_timeline(job, built_pages, template_timeline_palette(template))
     deck.save(out)
     return report
 

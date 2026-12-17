@@ -16,6 +16,7 @@ from lxml import etree as ET
 from native_plots import SLOTS
 from template_package import NS, R, TemplatePackage, _rels, _target, _xml
 from template_slots import frame
+from timeline import is_timeline_shape, strip_timeline
 
 
 def _shapes(root):
@@ -27,8 +28,9 @@ def _key(shape):
 
 
 def _signature(root):
+    clean_root, _ = strip_timeline(root)
     out = set()
-    for sh in _shapes(root):
+    for sh in _shapes(clean_root):
         try:
             box = tuple(round(n, 2) for n in frame(sh))
         except (ValueError, AttributeError, TypeError):
@@ -72,6 +74,8 @@ def _match(sig, catalog):
 def _footer(shapes):
     # Count both a filled text box and a band behind separate editable text.
     for s in shapes:
+        if is_timeline_shape(s):
+            continue
         if not s.xpath("./p:spPr/a:gradFill|./p:spPr/a:solidFill", namespaces=NS):
             continue
         try:
